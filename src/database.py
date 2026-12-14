@@ -45,6 +45,12 @@ class Database:
         """Close the underlying SQLite connection."""
         self._connection.close()
 
+    def __enter__(self) -> Database:
+        return self
+
+    def __exit__(self, exc_type: object, exc_value: object, traceback: object) -> None:
+        self.close()
+
     def add_expense(self, expense: Expense) -> Expense:
         """Insert a new expense and return it with an assigned id."""
         with self._connection:

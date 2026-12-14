@@ -121,3 +121,12 @@ def test_invalid_date_range_is_rejected(db: Database) -> None:
         db.list_expenses(start_date=date(2024, 2, 1), end_date=date(2024, 1, 1))
 
 
+def test_database_supports_context_manager(tmp_path: Path) -> None:
+    path = tmp_path / "context.db"
+    with Database(path) as database:
+        saved = database.add_expense(make_expense())
+
+    with Database(path) as reopened:
+        assert reopened.get_expense(saved.id) == saved
+
+
