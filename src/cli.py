@@ -8,10 +8,10 @@ import os
 import sys
 from collections.abc import Sequence
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 from src.agent.agent import create_agent
-from src.agent.tools import DetectAnomaliesTool
 from src.database import Database
 from src.exceptions import ExpenseTrackerError, NotFoundError, ValidationError
 from src.models import CATEGORIES, Expense, parse_date
@@ -78,8 +78,9 @@ def build_parser() -> argparse.ArgumentParser:
     delete.add_argument("id", type=int, help="id расхода")
     delete.set_defaults(handler=_cmd_delete)
 
-    analyze = subparsers.add_parser("analyze", help="найти аномалии за месяц")
+    analyze = subparsers.add_parser("analyze", help="найти аномалии и инсайты за месяц")
     analyze.add_argument("--period", required=True, help="период в формате YYYY-MM")
+    analyze.add_argument("--json", action="store_true", help="вывод в JSON")
     analyze.set_defaults(handler=_cmd_analyze)
 
     return parser
@@ -160,16 +161,46 @@ def _cmd_delete(args: argparse.Namespace, service: ExpenseService) -> int:
 def _cmd_analyze(args: argparse.Namespace, service: ExpenseService) -> int:
     start, end = month_bounds(args.period)
     expenses = service.list(start_date=start, end_date=end)
+
+    if args.json:
+        if expenses:
+            agent = create_agent()
+            anomalies = agent.detect_anomalies(expenses)
+            insights = agent.generate_insights(expenses)
+            total = sum((expense.amount for expense in expenses), Decimal("0"))
+        else:
+            anomalies = []
+            insights = []
+            total = Decimal("0")
+        payload = {
+            "period": args.period,
+            "count": len(expenses),
+            "total": f"{total:.2f}",
+            "anomalies": [anomaly.to_dict() for anomaly in anomalies],
+            "insights": insights,
+        }
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0
+
     if not expenses:
         print(f"За период {args.period} расходов не найдено.")
         return 0
 
-    anomalies = DetectAnomaliesTool()(expenses)
+    agent = create_agent()
+    anomalies = agent.detect_anomalies(expenses)
+    insights = agent.generate_insights(expenses)
+    total = sum((expense.amount for expense in expenses), Decimal("0"))
+
+    print(f"Анализ за {args.period}: {len(expenses)} расходов на {total:.2f}")
+    print("Инсайты:")
+    for insight in insights:
+        print(f"- {insight}")
+
     if not anomalies:
         print("Аномалий не обнаружено.")
         return 0
 
-    print(f"Аномалии за {args.period}:")
+    print("Аномалии:")
     for anomaly in anomalies:
         expense_id = f"#{anomaly.expense_id}" if anomaly.expense_id is not None else "—"
         print(

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import statistics
 from collections import defaultdict
@@ -11,7 +12,12 @@ from datetime import date as Date
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from src.agent.prompts import CLASSIFY_SYSTEM_PROMPT, classify_user_prompt
+from src.agent.prompts import (
+    CLASSIFY_SYSTEM_PROMPT,
+    INSIGHTS_SYSTEM_PROMPT,
+    classify_user_prompt,
+    insights_user_prompt,
+)
 from src.exceptions import AgentError
 from src.models import CATEGORIES, DEFAULT_CATEGORY, Expense
 
@@ -341,3 +347,123 @@ class DetectAnomaliesTool:
 
         anomalies.sort(key=lambda item: (-item.amount, item.date, item.expense_id or 0))
         return anomalies
+
+
+def _format_money(value: Decimal) -> str:
+    return f"{value:,.2f}".replace(",", " ")
+
+
+class GenerateInsightsTool:
+    """Build data-driven insights, optionally refined by an LLM."""
+
+    name = "GenerateInsights"
+
+    def __init__(self, agent: ExpenseAgent | None) -> None:
+        self._agent = agent
+
+    def __call__(self, expenses: Sequence[Expense]) -> list[str]:
+        """Return insights for the supplied expenses."""
+        if not expenses:
+            return []
+
+        statistics_payload = self._statistics(expenses)
+        fallback = self._deterministic_insights(expenses, statistics_payload)
+
+        if self._agent is None or self._agent.llm is None:
+            return fallback
+
+        try:
+            response = self._agent.request(
+                INSIGHTS_SYSTEM_PROMPT,
+                insights_user_prompt(json.dumps(statistics_payload, ensure_ascii=False)),
+            )
+        except AgentError:
+            return fallback
+
+        insights = self._extract_insights(response.result)
+        if insights is None or response.confidence < 0.5:
+            return fallback
+        return insights
+
+    def _statistics(self, expenses: Sequence[Expense]) -> dict[str, object]:
+        total = sum((expense.amount for expense in expenses), Decimal("0"))
+        count = len(expenses)
+        grouped: dict[str, list[Expense]] = defaultdict(list)
+        for expense in expenses:
+            grouped[expense.category].append(expense)
+
+        categories: list[dict[str, object]] = []
+        for category, items in grouped.items():
+            category_total = sum((item.amount for item in items), Decimal("0"))
+            categories.append(
+                {
+                    "category": category,
+                    "total": f"{category_total:.2f}",
+                    "count": len(items),
+                    "share_percent": round(float(category_total / total * 100), 1),
+                }
+            )
+        categories.sort(key=lambda row: (-float(str(row["total"])), str(row["category"])))
+
+        largest = max(expenses, key=lambda item: (item.amount, item.date, item.id or 0))
+        active_days = len({expense.date for expense in expenses})
+
+        return {
+            "total": f"{total:.2f}",
+            "count": count,
+            "average": f"{total / count:.2f}",
+            "active_days": active_days,
+            "period": {
+                "from": min(expense.date for expense in expenses).isoformat(),
+                "to": max(expense.date for expense in expenses).isoformat(),
+            },
+            "largest": {
+                "amount": f"{largest.amount:.2f}",
+                "category": largest.category,
+                "date": largest.date.isoformat(),
+            },
+            "categories": categories,
+        }
+
+    def _deterministic_insights(
+        self,
+        expenses: Sequence[Expense],
+        payload: dict[str, object],
+    ) -> list[str]:
+        total = sum((expense.amount for expense in expenses), Decimal("0"))
+        count = len(expenses)
+        largest = max(expenses, key=lambda item: (item.amount, item.date, item.id or 0))
+        grouped: dict[str, Decimal] = defaultdict(lambda: Decimal("0"))
+        for expense in expenses:
+            grouped[expense.category] += expense.amount
+        top_category, top_total = max(grouped.items(), key=lambda item: (item[1], item[0]))
+        share = top_total / total * 100
+        active_days = int(str(payload["active_days"]))
+
+        return [
+            f"Всего потрачено {_format_money(total)} за {count} операций.",
+            (
+                f"Средний расход: {_format_money(total / count)}; самая крупная трата: "
+                f"{_format_money(largest.amount)} ({largest.category}, "
+                f"{largest.date.isoformat()})."
+            ),
+            (
+                f"Больше всего средств ушло на «{top_category}»: "
+                f"{_format_money(top_total)} ({share:.1f}%)."
+            ),
+            (
+                f"Активных дней: {active_days}; в среднем "
+                f"{_format_money(total / active_days)} в день с расходами."
+            ),
+        ]
+
+    @staticmethod
+    def _extract_insights(result: object) -> list[str] | None:
+        if not isinstance(result, list) or not 1 <= len(result) <= 10:
+            return None
+        insights: list[str] = []
+        for value in result:
+            if not isinstance(value, str) or not value.strip():
+                return None
+            insights.append(value.strip())
+        return insights
