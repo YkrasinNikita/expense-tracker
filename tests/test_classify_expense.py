@@ -1,7 +1,12 @@
 import pytest
 
 from src.agent.agent import ExpenseAgent
-from src.agent.tools import Classification, ClassifyExpenseTool, HeuristicClassifier, normalize_category
+from src.agent.tools import (
+    Classification,
+    ClassifyExpenseTool,
+    HeuristicClassifier,
+    normalize_category,
+)
 from src.exceptions import AgentError
 
 
