@@ -1,7 +1,17 @@
 # Ревью: feature/csv-import-export
 
 Спека: `specs/csv-import-export.md`
-Статус: **changes requested**
+Статус: **approved after fixes**
+
+## Итог
+
+| Замечание | Статус | Коммит |
+|---|---|---|
+| R1 — CSV-инъекция | исправлено | `fix(review): escape formula injection in CSV export` |
+| R2 — перезапись файла | исправлено | `fix(review): require force to overwrite CSV export` |
+| R3 — десятичная запятая | исправлено | `fix(review): accept decimal comma in CSV amounts` |
+
+Повторная проверка: `pytest` — 22 passed, `ruff check` — без ошибок.
 
 ## Проверено
 
