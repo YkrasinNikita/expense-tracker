@@ -1,0 +1,153 @@
+"""Command-line interface for the expense tracker."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from collections.abc import Sequence
+from datetime import date
+from pathlib import Path
+
+from src.database import Database
+from src.exceptions import ExpenseTrackerError, NotFoundError
+from src.models import CATEGORIES, Expense, parse_date
+from src.services.expense_service import ExpenseService
+
+DEFAULT_DB_PATH = Path.home() / ".expense-tracker" / "expenses.db"
+
+
+def _today() -> date:
+    """Return today's date; separated for deterministic tests."""
+    return date.today()
+
+
+def resolve_db_path(value: str | None) -> str:
+    """Resolve the database path from CLI, environment or default location."""
+    if value:
+        return value
+    return os.getenv("EXPENSE_TRACKER_DB", str(DEFAULT_DB_PATH))
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """Create the argument parser with all core subcommands."""
+    parser = argparse.ArgumentParser(
+        prog="expense-tracker",
+        description="CLI-трекер расходов с ИИ-аналитикой",
+    )
+    parser.add_argument("--db", help="путь к SQLite-базе")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    add = subparsers.add_parser("add", help="добавить расход")
+    add.add_argument("--amount", required=True, help="сумма расхода")
+    add.add_argument("--category", required=True, choices=CATEGORIES, help="категория")
+    add.add_argument("--date", help="дата в формате YYYY-MM-DD (по умолчанию сегодня)")
+    add.add_argument(
+        "--description",
+        "--comment",
+        dest="description",
+        default="",
+        help="комментарий к расходу",
+    )
+    add.set_defaults(handler=_cmd_add)
+
+    list_cmd = subparsers.add_parser("list", help="показать расходы")
+    list_cmd.add_argument("--from", dest="start_date", help="начало периода")
+    list_cmd.add_argument("--to", dest="end_date", help="конец периода")
+    list_cmd.add_argument("--category", choices=CATEGORIES, help="фильтр по категории")
+    list_cmd.add_argument("--json", action="store_true", help="вывод в JSON")
+    list_cmd.set_defaults(handler=_cmd_list)
+
+    edit = subparsers.add_parser("edit", help="изменить расход")
+    edit.add_argument("id", type=int, help="id расхода")
+    edit.add_argument("--amount", help="новая сумма")
+    edit.add_argument("--category", choices=CATEGORIES, help="новая категория")
+    edit.add_argument("--date", help="новая дата YYYY-MM-DD")
+    edit.add_argument("--description", "--comment", dest="description", help="новый комментарий")
+    edit.set_defaults(handler=_cmd_edit)
+
+    delete = subparsers.add_parser("delete", help="удалить расход")
+    delete.add_argument("id", type=int, help="id расхода")
+    delete.set_defaults(handler=_cmd_delete)
+
+    return parser
+
+
+def _format_expense_line(expense: Expense) -> str:
+    expense_id = "-" if expense.id is None else str(expense.id)
+    return (
+        f"{expense_id:>4}  {expense.date.isoformat()}  "
+        f"{expense.amount:>10.2f}  {expense.category:<20}  {expense.description}"
+    ).rstrip()
+
+
+def _cmd_add(args: argparse.Namespace, service: ExpenseService) -> int:
+    on_date = parse_date(args.date) if args.date else _today()
+    expense = service.add(
+        amount=args.amount,
+        category=args.category,
+        on_date=on_date,
+        description=args.description,
+    )
+    details = f"Добавлен расход #{expense.id}: {expense.amount:.2f} — {expense.category}"
+    details += f" — {expense.date.isoformat()}"
+    if expense.description:
+        details += f" — {expense.description}"
+    print(details)
+    return 0
+
+
+def _cmd_list(args: argparse.Namespace, service: ExpenseService) -> int:
+    expenses = service.list(
+        start_date=args.start_date,
+        end_date=args.end_date,
+        category=args.category,
+    )
+    if args.json:
+        print(json.dumps([expense.to_dict() for expense in expenses], ensure_ascii=False, indent=2))
+        return 0
+    if not expenses:
+        print("Расходов не найдено.")
+        return 0
+
+    print(f"{'ID':>4}  {'Дата':<10}  {'Сумма':>10}  {'Категория':<20}  Описание")
+    for expense in expenses:
+        print(_format_expense_line(expense))
+    return 0
+
+
+def _cmd_edit(args: argparse.Namespace, service: ExpenseService) -> int:
+    expense = service.edit(
+        args.id,
+        amount=args.amount,
+        category=args.category,
+        on_date=args.date,
+        description=args.description,
+    )
+    print(f"Расход #{expense.id} обновлён: {expense.amount:.2f} — {expense.category}")
+    return 0
+
+
+def _cmd_delete(args: argparse.Namespace, service: ExpenseService) -> int:
+    if not service.delete(args.id):
+        raise NotFoundError(f"Расход с id={args.id} не найден")
+    print(f"Расход #{args.id} удалён.")
+    return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the CLI and return a process exit code."""
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        with Database(resolve_db_path(args.db)) as database:
+            service = ExpenseService(database)
+            return int(args.handler(args, service))
+    except ExpenseTrackerError as exc:
+        print(f"Ошибка: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())
