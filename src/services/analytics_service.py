@@ -67,7 +67,8 @@ class AnalyticsService:
 
     def monthly_report(self, period: str) -> MonthlyReport:
         """Aggregate expenses for a ``YYYY-MM`` month."""
-        start, end = month_bounds(period)
+        normalized = period.strip()
+        start, end = month_bounds(normalized)
         items = self.expenses.list(start_date=start, end_date=end)
         total = sum((item.amount for item in items), Decimal("0"))
         count = len(items)
@@ -100,7 +101,7 @@ class AnalyticsService:
             )
 
         return MonthlyReport(
-            period=period,
+            period=normalized,
             start=start,
             end=end,
             total=total,

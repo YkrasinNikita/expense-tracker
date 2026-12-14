@@ -85,6 +85,15 @@ def test_invalid_period(analytics: AnalyticsService) -> None:
         analytics.monthly_report("2024-13")
 
 
+def test_period_with_spaces_is_normalized(analytics: AnalyticsService) -> None:
+    add(analytics, "100", "Прочее", 1)
+
+    report = analytics.monthly_report(" 2024-01 ")
+
+    assert report.period == "2024-01"
+    assert report.start == date(2024, 1, 1)
+
+
 def test_to_dict(analytics: AnalyticsService) -> None:
     add(analytics, "100", "Продукты питания", 1)
     add(analytics, "200", "Транспорт", 2)
