@@ -1,7 +1,16 @@
 # Ревью: feature/cli-core
 
 Спека: `specs/cli-core.md`
-Статус: **changes requested**
+Статус: **approved after fixes**
+
+## Итог
+
+| Замечание | Статус | Коммит |
+|---|---|---|
+| R1 — `edit` без полей | исправлено | `fix(review): reject edit without changed fields` |
+| R2 — успешный `delete` несуществующего id | исправлено | `fix(review): report missing expense on delete` |
+
+Повторная проверка: `pytest` — 21 passed, `ruff check` — без ошибок.
 
 ## Проверено
 
