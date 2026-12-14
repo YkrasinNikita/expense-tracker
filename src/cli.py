@@ -11,10 +11,12 @@ from datetime import date
 from pathlib import Path
 
 from src.agent.agent import create_agent
+from src.agent.tools import DetectAnomaliesTool
 from src.database import Database
 from src.exceptions import ExpenseTrackerError, NotFoundError, ValidationError
 from src.models import CATEGORIES, Expense, parse_date
 from src.services.expense_service import ExpenseService
+from src.services.periods import month_bounds
 
 DEFAULT_DB_PATH = Path.home() / ".expense-tracker" / "expenses.db"
 
@@ -75,6 +77,10 @@ def build_parser() -> argparse.ArgumentParser:
     delete = subparsers.add_parser("delete", help="удалить расход")
     delete.add_argument("id", type=int, help="id расхода")
     delete.set_defaults(handler=_cmd_delete)
+
+    analyze = subparsers.add_parser("analyze", help="найти аномалии за месяц")
+    analyze.add_argument("--period", required=True, help="период в формате YYYY-MM")
+    analyze.set_defaults(handler=_cmd_analyze)
 
     return parser
 
@@ -148,6 +154,28 @@ def _cmd_delete(args: argparse.Namespace, service: ExpenseService) -> int:
     if not service.delete(args.id):
         raise NotFoundError(f"Расход с id={args.id} не найден")
     print(f"Расход #{args.id} удалён.")
+    return 0
+
+
+def _cmd_analyze(args: argparse.Namespace, service: ExpenseService) -> int:
+    start, end = month_bounds(args.period)
+    expenses = service.list(start_date=start, end_date=end)
+    if not expenses:
+        print(f"За период {args.period} расходов не найдено.")
+        return 0
+
+    anomalies = DetectAnomaliesTool()(expenses)
+    if not anomalies:
+        print("Аномалий не обнаружено.")
+        return 0
+
+    print(f"Аномалии за {args.period}:")
+    for anomaly in anomalies:
+        expense_id = f"#{anomaly.expense_id}" if anomaly.expense_id is not None else "—"
+        print(
+            f"{anomaly.date.isoformat()}  {anomaly.amount:>10.2f}  "
+            f"{anomaly.category:<20}  {expense_id}  {anomaly.reason} [{anomaly.severity}]"
+        )
     return 0
 
 

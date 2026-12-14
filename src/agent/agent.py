@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING
 
 from src.agent.llm import LLMClient, create_llm_client
@@ -10,7 +10,8 @@ from src.agent.parsing import AgentResponse, parse_agent_response
 from src.exceptions import AgentError
 
 if TYPE_CHECKING:
-    from src.agent.tools import Classification
+    from src.agent.tools import Anomaly, Classification
+    from src.models import Expense
 
 
 class ExpenseAgent:
@@ -40,6 +41,12 @@ class ExpenseAgent:
         from src.agent.tools import ClassifyExpenseTool
 
         return ClassifyExpenseTool(self).classify(description)
+
+    def detect_anomalies(self, expenses: Sequence[Expense]) -> list[Anomaly]:
+        """Detect unusual expenses using the DetectAnomalies tool."""
+        from src.agent.tools import DetectAnomaliesTool
+
+        return DetectAnomaliesTool()(expenses)
 
 
 def create_agent(

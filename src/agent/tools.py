@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import re
+import statistics
+from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import date as Date
+from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from src.agent.prompts import CLASSIFY_SYSTEM_PROMPT, classify_user_prompt
 from src.exceptions import AgentError
-from src.models import CATEGORIES, DEFAULT_CATEGORY
+from src.models import CATEGORIES, DEFAULT_CATEGORY, Expense
 
 if TYPE_CHECKING:
     from src.agent.agent import ExpenseAgent
@@ -216,3 +221,123 @@ class ClassifyExpenseTool:
 
     def __call__(self, description: str) -> Classification:
         return self.classify(description)
+
+
+@dataclass(frozen=True)
+class Anomaly:
+    """An unusually large expense with an explanation."""
+
+    expense_id: int | None
+    date: Date
+    amount: Decimal
+    category: str
+    reason: str
+    severity: str
+
+    def to_dict(self) -> dict[str, object]:
+        """Return a JSON-friendly representation."""
+        return {
+            "expense_id": self.expense_id,
+            "date": self.date.isoformat(),
+            "amount": f"{self.amount:.2f}",
+            "category": self.category,
+            "reason": self.reason,
+            "severity": self.severity,
+        }
+
+
+def _expense_key(expense: Expense) -> tuple[str, object]:
+    if expense.id is not None:
+        return ("id", expense.id)
+    return ("object", id(expense))
+
+
+class DetectAnomaliesTool:
+    """Detect statistically unusual expenses without an LLM."""
+
+    name = "DetectAnomalies"
+
+    def __call__(self, expenses: Sequence[Expense]) -> list[Anomaly]:
+        """Return anomalies found in ``expenses``."""
+        if not expenses:
+            return []
+
+        anomalies: list[Anomaly] = []
+        seen: set[tuple[str, object]] = set()
+        grouped: dict[str, list[Expense]] = defaultdict(list)
+        for expense in expenses:
+            grouped[expense.category].append(expense)
+
+        for items in grouped.values():
+            if len(items) < 3:
+                continue
+            amounts = [float(item.amount) for item in items]
+            mean = statistics.fmean(amounts)
+            deviation = statistics.pstdev(amounts)
+            median = statistics.median(amounts)
+            threshold = mean + 2 * deviation
+            high_threshold = mean + 3 * deviation
+            for item, amount in zip(items, amounts, strict=True):
+                key = _expense_key(item)
+                if key in seen:
+                    continue
+                ratio = amount / median if median > 0 else 0.0
+                if ratio > 3:
+                    seen.add(key)
+                    anomalies.append(
+                        Anomaly(
+                            expense_id=item.id,
+                            date=item.date,
+                            amount=item.amount,
+                            category=item.category,
+                            reason=(
+                                f"Сумма {item.amount:.2f} в {ratio:.1f} раз выше "
+                                f"медианы категории «{item.category}» ({median:.2f})"
+                            ),
+                            severity="high" if ratio >= 5 else "medium",
+                        )
+                    )
+                elif deviation > 0 and amount > threshold:
+                    seen.add(key)
+                    anomalies.append(
+                        Anomaly(
+                            expense_id=item.id,
+                            date=item.date,
+                            amount=item.amount,
+                            category=item.category,
+                            reason=(
+                                f"Сумма {item.amount:.2f} выше среднего по категории "
+                                f"«{item.category}» более чем на 2 стандартных отклонения"
+                            ),
+                            severity="high" if amount > high_threshold else "medium",
+                        )
+                    )
+
+        all_amounts = [float(expense.amount) for expense in expenses]
+        if len(all_amounts) >= 4:
+            q1, _, q3 = statistics.quantiles(all_amounts, n=4, method="inclusive")
+            iqr = q3 - q1
+            if iqr > 0:
+                threshold = q3 + 1.5 * iqr
+                high_threshold = q3 + 3 * iqr
+                for item, amount in zip(expenses, all_amounts, strict=True):
+                    key = _expense_key(item)
+                    if key in seen or amount <= threshold:
+                        continue
+                    seen.add(key)
+                    anomalies.append(
+                        Anomaly(
+                            expense_id=item.id,
+                            date=item.date,
+                            amount=item.amount,
+                            category=item.category,
+                            reason=(
+                                f"Сумма {item.amount:.2f} выше верхней границы "
+                                f"{threshold:.2f} (Q3 + 1.5 × IQR)"
+                            ),
+                            severity="high" if amount > high_threshold else "medium",
+                        )
+                    )
+
+        anomalies.sort(key=lambda item: (-item.amount, item.date, item.expense_id or 0))
+        return anomalies
