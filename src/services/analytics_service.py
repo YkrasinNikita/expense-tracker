@@ -89,6 +89,15 @@ class AnalyticsService:
                 )
             )
         categories.sort(key=lambda row: (-row.total, row.category))
+        if categories:
+            remainder = round(100.0 - sum(row.share for row in categories), 1)
+            first = categories[0]
+            categories[0] = CategoryTotal(
+                category=first.category,
+                total=first.total,
+                count=first.count,
+                share=round(first.share + remainder, 1),
+            )
 
         return MonthlyReport(
             period=period,

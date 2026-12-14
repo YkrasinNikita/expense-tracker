@@ -69,6 +69,17 @@ def test_single_expense_has_full_share(analytics: AnalyticsService) -> None:
     assert report.categories[0].share == 100.0
 
 
+def test_shares_sum_to_100_after_rounding(analytics: AnalyticsService) -> None:
+    add(analytics, "100", "Продукты питания", 1)
+    add(analytics, "100", "Транспорт", 2)
+    add(analytics, "100", "Здоровье", 3)
+
+    report = analytics.monthly_report("2024-01")
+
+    assert round(sum(row.share for row in report.categories), 1) == 100.0
+    assert [row.share for row in report.categories].count(33.4) == 1
+
+
 def test_invalid_period(analytics: AnalyticsService) -> None:
     with pytest.raises(ValidationError, match="YYYY-MM"):
         analytics.monthly_report("2024-13")
