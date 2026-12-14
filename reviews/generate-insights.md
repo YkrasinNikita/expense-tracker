@@ -1,7 +1,17 @@
 # Ревью: feature/generate-insights
 
 Спека: `specs/generate-insights.md`
-Статус: **changes requested**
+Статус: **approved after fixes**
+
+## Итог
+
+| Замечание | Статус | Коммит |
+|---|---|---|
+| R1 — дубли и лишние инсайты | исправлено | `fix(review): deduplicate and limit LLM insights` |
+| R2 — неограниченная длина | исправлено | `fix(review): reject overly long LLM insights` |
+| R3 — несогласованный тай-брейк | исправлено | `fix(review): align top category tie-break with statistics` |
+
+Повторная проверка: `pytest` — 47 passed, `ruff check` — без ошибок.
 
 ## Проверено
 
