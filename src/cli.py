@@ -15,6 +15,7 @@ from src.agent.agent import create_agent
 from src.database import Database
 from src.exceptions import ExpenseTrackerError, NotFoundError, ValidationError
 from src.models import CATEGORIES, Expense, parse_date
+from src.services.analytics_service import AnalyticsService, format_money
 from src.services.csv_service import export_expenses, import_expenses
 from src.services.expense_service import ExpenseService
 from src.services.periods import month_bounds
@@ -103,6 +104,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     import_cmd.add_argument("--input", required=True, help="путь к CSV-файлу")
     import_cmd.set_defaults(handler=_cmd_import)
+
+    report = subparsers.add_parser(
+        "report",
+        aliases=["monthly-report"],
+        help="отчёт по категориям за месяц",
+    )
+    report.add_argument("--period", required=True, help="период в формате YYYY-MM")
+    report.add_argument("--json", action="store_true", help="вывод в JSON")
+    report.set_defaults(handler=_cmd_report)
 
     return parser
 
@@ -253,6 +263,34 @@ def _cmd_import(args: argparse.Namespace, service: ExpenseService) -> int:
         print(f"Строка {issue.row}: {issue.message}", file=sys.stderr)
     print(f"Импортировано {result.imported}, ошибок {result.failed}.")
     return 1 if result.failed else 0
+
+
+def _cmd_report(args: argparse.Namespace, service: ExpenseService) -> int:
+    report = AnalyticsService(service).monthly_report(args.period)
+    if args.json:
+        print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
+        return 0
+
+    if report.count == 0:
+        print(f"За период {report.period} расходов не найдено.")
+        return 0
+
+    print(
+        f"Отчёт за {report.period}: {report.count} расходов "
+        f"на {format_money(report.total)}"
+    )
+    print(f"{'Категория':<20}  {'Сумма':>12}  {'Кол-во':>6}  {'Доля':>6}")
+    for row in report.categories:
+        print(
+            f"{row.category:<20}  {format_money(row.total):>12}  "
+            f"{row.count:>6}  {row.share:>5.1f}%"
+        )
+    print(
+        f"{'Итого':<20}  {format_money(report.total):>12}  "
+        f"{report.count:>6}  {100.0:>5.1f}%"
+    )
+    print(f"Средний расход: {format_money(report.average)}")
+    return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
