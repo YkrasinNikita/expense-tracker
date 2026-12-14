@@ -14,6 +14,14 @@ from src.services.expense_service import ExpenseService
 
 CSV_FIELDS = ("date", "amount", "category", "description")
 REQUIRED_FIELDS = frozenset({"date", "amount", "category"})
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _safe_cell(value: str) -> str:
+    """Neutralise spreadsheet formulas in user-controlled cells."""
+    if value.startswith(_FORMULA_PREFIXES):
+        return "'" + value
+    return value
 
 
 @dataclass(frozen=True)
@@ -47,7 +55,7 @@ def export_expenses(expenses: Sequence[Expense], path: str | Path) -> int:
                     "date": expense.date.isoformat(),
                     "amount": f"{expense.amount:.2f}",
                     "category": expense.category,
-                    "description": expense.description,
+                    "description": _safe_cell(expense.description),
                 }
             )
     return len(rows)

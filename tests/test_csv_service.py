@@ -57,6 +57,23 @@ def test_export_creates_parent_directory(tmp_path: Path, service: ExpenseService
     assert path.exists()
 
 
+def test_export_escapes_formula_injection(
+    tmp_path: Path, service: ExpenseService
+) -> None:
+    service.add(
+        amount="10.00",
+        category="Прочее",
+        on_date=date(2024, 1, 1),
+        description="=SUM(A1:A2)",
+    )
+    path = tmp_path / "formula.csv"
+
+    export_expenses(service.list(), path)
+
+    content = path.read_text(encoding="utf-8-sig")
+    assert "'=SUM(A1:A2)" in content
+
+
 def test_round_trip(tmp_path: Path, service: ExpenseService) -> None:
     service.add(
         amount="99.90",
