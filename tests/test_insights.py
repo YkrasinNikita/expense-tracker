@@ -70,6 +70,17 @@ def test_deterministic_insights(sample_expenses: list[Expense]) -> None:
     assert "2" in insights[3]
 
 
+def test_top_category_tie_break_is_alphabetical() -> None:
+    expenses = [
+        expense("300", "Транспорт", 1),
+        expense("300", "Продукты питания", 2),
+    ]
+
+    insights = GenerateInsightsTool(None)(expenses)
+
+    assert "«Продукты питания»" in insights[2]
+
+
 def test_llm_insights_are_used(make_fake_llm, sample_expenses: list[Expense]) -> None:
     llm = make_fake_llm(insights_response("Инсайт от LLM", confidence=0.8))
     tool = GenerateInsightsTool(ExpenseAgent(llm))

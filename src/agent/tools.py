@@ -437,7 +437,9 @@ class GenerateInsightsTool:
         grouped: dict[str, Decimal] = defaultdict(lambda: Decimal("0"))
         for expense in expenses:
             grouped[expense.category] += expense.amount
-        top_category, top_total = max(grouped.items(), key=lambda item: (item[1], item[0]))
+        top_category, top_total = min(
+            grouped.items(), key=lambda item: (-item[1], item[0])
+        )
         share = top_total / total * 100
         active_days = int(str(payload["active_days"]))
 
