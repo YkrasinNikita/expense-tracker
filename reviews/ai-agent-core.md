@@ -1,7 +1,16 @@
 # Ревью: feature/ai-agent-core
 
 Спека: `specs/ai-agent-core.md`
-Статус: **changes requested**
+Статус: **approved after fixes**
+
+## Итог
+
+| Замечание | Статус | Коммит |
+|---|---|---|
+| R1 — фигурные скобки в прозе ломают парсер | исправлено | `fix(review): extract the first valid JSON object` |
+| R2 — prompt injection через описание | исправлено | `fix(review): escape user text in classification prompt` |
+
+Повторная проверка: `pytest` — 39 passed, `ruff check` — без ошибок.
 
 ## Проверено
 
