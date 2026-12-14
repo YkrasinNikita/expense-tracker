@@ -1,0 +1,3 @@
+# Runtime dependencies.
+# The core application works without them, but the real LLM client needs openai.
+openai>=1.30.0
