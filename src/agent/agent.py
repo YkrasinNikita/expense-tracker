@@ -1,0 +1,42 @@
+"""High-level agent facade."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+
+from src.agent.llm import LLMClient, create_llm_client
+from src.agent.parsing import AgentResponse, parse_agent_response
+from src.exceptions import AgentError
+
+
+class ExpenseAgent:
+    """Coordinates prompts, an LLM client and response validation."""
+
+    def __init__(self, llm: LLMClient | None) -> None:
+        self.llm = llm
+
+    def request(self, system_prompt: str, user_prompt: str) -> AgentResponse:
+        """Send a system/user prompt pair and parse the validated response.
+
+        Raises:
+            AgentError: If no LLM is configured or the response is invalid.
+        """
+        if self.llm is None:
+            raise AgentError("LLM не настроена: задайте OPENAI_API_KEY или OLLAMA_HOST")
+        raw = self.llm.complete(
+            [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ]
+        )
+        return parse_agent_response(raw)
+
+
+def create_agent(
+    llm: LLMClient | None = None,
+    env: Mapping[str, str] | None = None,
+) -> ExpenseAgent:
+    """Build an agent from an injected client or environment configuration."""
+    if llm is None:
+        llm = create_llm_client(env=env)
+    return ExpenseAgent(llm)
