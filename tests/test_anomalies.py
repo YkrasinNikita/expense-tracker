@@ -108,6 +108,22 @@ def test_anomalies_are_sorted_by_amount_descending() -> None:
     assert [item.amount for item in anomalies] == [Decimal("9000.00"), Decimal("3000.00")]
 
 
+def test_outlier_in_small_category_is_detected_by_global_median() -> None:
+    expenses = [
+        expense("100", category="Продукты питания", day=1, expense_id=1),
+        expense("100", category="Здоровье", day=2, expense_id=2),
+        expense("100", category="Развлечения", day=3, expense_id=3),
+        expense("100", category="Транспорт", day=4, expense_id=4),
+        expense("5000", category="Транспорт", day=5, expense_id=5),
+    ]
+
+    anomalies = DetectAnomaliesTool()(expenses)
+
+    assert [item.expense_id for item in anomalies] == [5]
+    assert anomalies[0].severity == "high"
+    assert "всех расходов" in anomalies[0].reason
+
+
 def test_anomaly_to_dict() -> None:
     anomaly = Anomaly(
         expense_id=7,

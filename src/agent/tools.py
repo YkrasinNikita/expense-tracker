@@ -346,6 +346,30 @@ class DetectAnomaliesTool:
                         )
                     )
 
+        if len(all_amounts) >= 3:
+            overall_median = statistics.median(all_amounts)
+            for item, amount in zip(expenses, all_amounts, strict=True):
+                key = _expense_key(item)
+                if key in seen or overall_median <= 0:
+                    continue
+                ratio = amount / overall_median
+                if ratio <= 3:
+                    continue
+                seen.add(key)
+                anomalies.append(
+                    Anomaly(
+                        expense_id=item.id,
+                        date=item.date,
+                        amount=item.amount,
+                        category=item.category,
+                        reason=(
+                            f"Сумма {item.amount:.2f} в {ratio:.1f} раз выше "
+                            f"медианы всех расходов ({overall_median:.2f})"
+                        ),
+                        severity="high" if ratio >= 5 else "medium",
+                    )
+                )
+
         anomalies.sort(key=lambda item: (-item.amount, item.date, item.expense_id or 0))
         return anomalies
 
