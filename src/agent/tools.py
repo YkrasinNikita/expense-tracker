@@ -340,7 +340,7 @@ class DetectAnomaliesTool:
                             category=item.category,
                             reason=(
                                 f"Сумма {item.amount:.2f} выше верхней границы "
-                                f"{threshold:.2f} (Q3 + 1.5 × IQR)"
+                                f"{threshold:.2f} (Q3 + 1.5 * IQR)"
                             ),
                             severity="high" if amount > high_threshold else "medium",
                         )
