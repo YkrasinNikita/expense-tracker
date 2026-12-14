@@ -59,6 +59,7 @@ def test_overall_iqr_outlier_is_detected() -> None:
     assert [item.expense_id for item in anomalies] == [4]
     assert anomalies[0].severity == "medium"
     assert "IQR" in anomalies[0].reason
+    assert anomalies[0].reason.encode("cp1251")
 
 
 def test_small_category_outlier_is_detected_by_median() -> None:
