@@ -1,7 +1,17 @@
 # Ревью: feature/monthly-report
 
 Спека: `specs/monthly-report.md`
-Статус: **changes requested**
+Статус: **approved after fixes**
+
+## Итог
+
+| Замечание | Статус | Коммит |
+|---|---|---|
+| R1 — нет «Итого» и среднего расхода | исправлено | `fix(review): show totals and average in report output` |
+| R2 — доли не дают 100.0% | исправлено | `fix(review): make category shares total 100 percent` |
+| R3 — период с пробелами | исправлено | `fix(review): normalize report period` |
+
+Повторная проверка: `pytest` — 200 passed, покрытие 96.42%, `ruff check` — без ошибок.
 
 ## Проверено
 
