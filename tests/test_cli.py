@@ -4,6 +4,7 @@ from decimal import Decimal
 
 import pytest
 
+from src.agent.tools import Classification
 from src.cli import main
 from src.database import Database
 
@@ -246,3 +247,78 @@ def test_db_env_variable_is_used(tmp_path, capsys, monkeypatch) -> None:
 
     assert code == 0
     assert path.exists()
+
+
+def test_add_without_category_uses_heuristic(db_path: str, capsys, monkeypatch) -> None:
+    monkeypatch.setenv("EXPENSE_LLM_PROVIDER", "none")
+
+    code, out, err = run(
+        db_path,
+        capsys,
+        "add",
+        "--amount",
+        "500",
+        "--description",
+        "Яндекс.Такси от дома до работы",
+    )
+
+    assert code == 0
+    assert err == ""
+    assert "авто" in out
+    with Database(db_path) as db:
+        assert db.list_expenses()[0].category == "Транспорт"
+
+
+def test_add_without_category_uses_agent(db_path: str, capsys, monkeypatch) -> None:
+    class StubAgent:
+        def classify_expense(self, description: str) -> Classification:
+            assert description == "Аптека"
+            return Classification("Здоровье", 0.95, "Модель", "llm")
+
+    monkeypatch.setattr("src.cli.create_agent", lambda: StubAgent())
+
+    code, out, _ = run(
+        db_path,
+        capsys,
+        "add",
+        "--amount",
+        "300",
+        "--description",
+        "Аптека",
+    )
+
+    assert code == 0
+    assert "авто" in out
+    with Database(db_path) as db:
+        assert db.list_expenses()[0].category == "Здоровье"
+
+
+def test_add_with_explicit_category_does_not_create_agent(
+    db_path: str, capsys, monkeypatch
+) -> None:
+    def fail() -> None:
+        raise AssertionError("agent must not be created")
+
+    monkeypatch.setattr("src.cli.create_agent", fail)
+
+    code, _, _ = run(
+        db_path,
+        capsys,
+        "add",
+        "--amount",
+        "300",
+        "--category",
+        "Здоровье",
+        "--description",
+        "Аптека",
+    )
+
+    assert code == 0
+
+
+def test_add_without_category_and_description_is_rejected(db_path: str, capsys) -> None:
+    code, out, err = run(db_path, capsys, "add", "--amount", "500")
+
+    assert code == 2
+    assert out == ""
+    assert "Укажите --category или --description" in err

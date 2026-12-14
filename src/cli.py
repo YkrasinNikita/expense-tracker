@@ -10,8 +10,9 @@ from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
+from src.agent.agent import create_agent
 from src.database import Database
-from src.exceptions import ExpenseTrackerError, NotFoundError
+from src.exceptions import ExpenseTrackerError, NotFoundError, ValidationError
 from src.models import CATEGORIES, Expense, parse_date
 from src.services.expense_service import ExpenseService
 
@@ -41,7 +42,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     add = subparsers.add_parser("add", help="добавить расход")
     add.add_argument("--amount", required=True, help="сумма расхода")
-    add.add_argument("--category", required=True, choices=CATEGORIES, help="категория")
+    add.add_argument(
+        "--category",
+        choices=CATEGORIES,
+        help="категория (если не указана, определится автоматически)",
+    )
     add.add_argument("--date", help="дата в формате YYYY-MM-DD (по умолчанию сегодня)")
     add.add_argument(
         "--description",
@@ -84,9 +89,19 @@ def _format_expense_line(expense: Expense) -> str:
 
 def _cmd_add(args: argparse.Namespace, service: ExpenseService) -> int:
     on_date = parse_date(args.date) if args.date else _today()
+    category = args.category
+    source_note = ""
+    if category is None:
+        if not args.description.strip():
+            raise ValidationError("Укажите --category или --description для категоризации")
+        classification = create_agent().classify_expense(args.description)
+        category = classification.category
+        source_note = (
+            f" (авто: {classification.source}, confidence {classification.confidence:.2f})"
+        )
     expense = service.add(
         amount=args.amount,
-        category=args.category,
+        category=category,
         on_date=on_date,
         description=args.description,
     )
@@ -94,7 +109,7 @@ def _cmd_add(args: argparse.Namespace, service: ExpenseService) -> int:
     details += f" — {expense.date.isoformat()}"
     if expense.description:
         details += f" — {expense.description}"
-    print(details)
+    print(details + source_note)
     return 0
 
 

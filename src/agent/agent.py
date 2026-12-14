@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import TYPE_CHECKING
 
 from src.agent.llm import LLMClient, create_llm_client
 from src.agent.parsing import AgentResponse, parse_agent_response
 from src.exceptions import AgentError
+
+if TYPE_CHECKING:
+    from src.agent.tools import Classification
 
 
 class ExpenseAgent:
@@ -30,6 +34,12 @@ class ExpenseAgent:
             ]
         )
         return parse_agent_response(raw)
+
+    def classify_expense(self, description: str) -> Classification:
+        """Classify an expense description using the ClassifyExpense tool."""
+        from src.agent.tools import ClassifyExpenseTool
+
+        return ClassifyExpenseTool(self).classify(description)
 
 
 def create_agent(
