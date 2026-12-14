@@ -54,6 +54,9 @@ def test_report_text(db_path: str, capsys) -> None:
     assert "Продукты питания" in out
     assert "Транспорт" in out
     assert "Здоровье" not in out
+    assert "Итого" in out
+    assert "100.0%" in out
+    assert "Средний расход: 200.00" in out
 
 
 def test_report_json(db_path: str, capsys) -> None:

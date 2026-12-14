@@ -285,6 +285,11 @@ def _cmd_report(args: argparse.Namespace, service: ExpenseService) -> int:
             f"{row.category:<20}  {format_money(row.total):>12}  "
             f"{row.count:>6}  {row.share:>5.1f}%"
         )
+    print(
+        f"{'Итого':<20}  {format_money(report.total):>12}  "
+        f"{report.count:>6}  {100.0:>5.1f}%"
+    )
+    print(f"Средний расход: {format_money(report.average)}")
     return 0
 
 
