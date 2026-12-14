@@ -465,5 +465,9 @@ class GenerateInsightsTool:
         for value in result:
             if not isinstance(value, str) or not value.strip():
                 return None
-            insights.append(value.strip())
+            text = value.strip()
+            if text not in insights:
+                insights.append(text)
+        if not 1 <= len(insights) <= 5:
+            return None
         return insights

@@ -83,6 +83,27 @@ def test_llm_insights_are_used(make_fake_llm, sample_expenses: list[Expense]) ->
     assert "1000.00" in user_message
 
 
+def test_llm_duplicate_insights_are_removed(
+    make_fake_llm, sample_expenses: list[Expense]
+) -> None:
+    llm = make_fake_llm(insights_response("Повтор", "Повтор", "Уникальный"))
+    tool = GenerateInsightsTool(ExpenseAgent(llm))
+
+    assert tool(sample_expenses) == ["Повтор", "Уникальный"]
+
+
+def test_more_than_five_llm_insights_falls_back(
+    make_fake_llm, sample_expenses: list[Expense]
+) -> None:
+    llm = make_fake_llm(insights_response(*[f"Инсайт {index}" for index in range(6)]))
+    tool = GenerateInsightsTool(ExpenseAgent(llm))
+
+    insights = tool(sample_expenses)
+
+    assert len(insights) == 4
+    assert insights[0].startswith("Всего потрачено")
+
+
 @pytest.mark.parametrize(
     "response",
     [
