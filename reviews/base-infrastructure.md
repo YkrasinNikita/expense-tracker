@@ -2,7 +2,17 @@
 
 Спека: `specs/base-infrastructure.md`
 Ревьюер: процессный ревью-агент
-Статус: **changes requested**
+Статус: **approved after fixes**
+
+## Итог
+
+| Замечание | Статус | Коммит |
+|---|---|---|
+| R1 — инвертированный диапазон дат | исправлено | `fix(review): reject inverted date range in list_expenses` |
+| R2 — NaN/Infinity в сумме | исправлено | `fix(review): reject non-finite amounts` |
+| R3 — контекстный менеджер `Database` | исправлено | `fix(review): add context manager support to Database` |
+
+Повторная проверка: `pytest` — 28 passed, `ruff check` — без ошибок.
 
 ## Проверено
 
