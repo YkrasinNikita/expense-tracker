@@ -93,6 +93,7 @@ def build_parser() -> argparse.ArgumentParser:
     export.add_argument("--from", dest="start_date", help="начало периода")
     export.add_argument("--to", dest="end_date", help="конец периода")
     export.add_argument("--category", choices=CATEGORIES, help="фильтр по категории")
+    export.add_argument("--force", action="store_true", help="перезаписать существующий файл")
     export.set_defaults(handler=_cmd_export)
 
     import_cmd = subparsers.add_parser(
@@ -231,12 +232,17 @@ def _cmd_analyze(args: argparse.Namespace, service: ExpenseService) -> int:
 
 
 def _cmd_export(args: argparse.Namespace, service: ExpenseService) -> int:
+    target = Path(args.output)
+    if target.exists() and not args.force:
+        raise ValidationError(
+            f"Файл {args.output} уже существует. Используйте --force для перезаписи"
+        )
     expenses = service.list(
         start_date=args.start_date,
         end_date=args.end_date,
         category=args.category,
     )
-    count = export_expenses(expenses, args.output)
+    count = export_expenses(expenses, target)
     print(f"Экспортировано {count} расходов в {args.output}.")
     return 0
 

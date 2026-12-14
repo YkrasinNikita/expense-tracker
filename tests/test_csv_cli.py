@@ -77,6 +77,32 @@ def test_export_empty_selection_writes_header(db_path: str, tmp_path, capsys) ->
     assert path.read_text(encoding="utf-8-sig").strip() == "date,amount,category,description"
 
 
+def test_export_refuses_to_overwrite_without_force(db_path: str, tmp_path, capsys) -> None:
+    seed(db_path, "100", 1)
+    path = tmp_path / "existing.csv"
+    path.write_text("sentinel", encoding="utf-8")
+
+    code, out, err = run(db_path, capsys, "export", "--output", str(path))
+
+    assert code == 2
+    assert out == ""
+    assert "уже существует" in err
+    assert path.read_text(encoding="utf-8") == "sentinel"
+
+
+def test_export_overwrites_with_force(db_path: str, tmp_path, capsys) -> None:
+    seed(db_path, "100", 1)
+    path = tmp_path / "existing.csv"
+    path.write_text("sentinel", encoding="utf-8")
+
+    code, out, err = run(db_path, capsys, "export", "--output", str(path), "--force")
+
+    assert code == 0
+    assert err == ""
+    assert "Экспортировано 1" in out
+    assert "sentinel" not in path.read_text(encoding="utf-8-sig")
+
+
 def test_import_roundtrip(db_path: str, tmp_path, capsys) -> None:
     seed(db_path, "123.45", 3, category="Здоровье", description="Аптека")
     export_path = tmp_path / "roundtrip.csv"
