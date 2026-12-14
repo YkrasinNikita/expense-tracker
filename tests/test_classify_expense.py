@@ -60,6 +60,14 @@ def test_heuristic_is_case_insensitive_and_ignores_yo() -> None:
     assert result.category == "Продукты питания"
 
 
+@pytest.mark.parametrize("description", ["таксидермия", "медицина", "кинофестиваль"])
+def test_heuristic_does_not_match_inside_words(description: str) -> None:
+    result = HeuristicClassifier().classify(description)
+
+    assert result.category == "Прочее"
+    assert result.confidence == 0.3
+
+
 def test_heuristic_prefers_longer_keyword() -> None:
     result = HeuristicClassifier().classify("такси до кафе")
 

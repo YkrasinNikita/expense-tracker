@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -97,6 +98,12 @@ _KEYWORDS: dict[str, tuple[str, ...]] = {
 
 _CATEGORY_BY_CASEFOLD = {category.casefold(): category for category in CATEGORIES}
 _CATEGORY_PUNCTUATION = " \t\n.,;:!?\"'«»()[]"
+_WORD_CHARS = "0-9a-zа-я"
+
+
+def _contains_keyword(text: str, keyword: str) -> bool:
+    pattern = rf"(?<![{_WORD_CHARS}]){re.escape(keyword)}(?![{_WORD_CHARS}])"
+    return re.search(pattern, text) is not None
 
 
 @dataclass(frozen=True)
@@ -132,7 +139,7 @@ class HeuristicClassifier:
         for category, keywords in self._keywords.items():
             for keyword in keywords:
                 normalized = keyword.casefold().replace("ё", "е")
-                if normalized in text and len(normalized) > len(best_keyword):
+                if _contains_keyword(text, normalized) and len(normalized) > len(best_keyword):
                     best_category = category
                     best_keyword = normalized
 
