@@ -1,8 +1,6 @@
 from datetime import date
 from decimal import Decimal
 
-import pytest
-
 from src.agent.agent import ExpenseAgent
 from src.agent.tools import Anomaly, DetectAnomaliesTool
 from src.models import Expense
