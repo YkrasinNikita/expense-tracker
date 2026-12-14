@@ -1,7 +1,17 @@
 # Ревью: feature/classify-expense
 
 Спека: `specs/classify-expense.md`
-Статус: **changes requested**
+Статус: **approved after fixes**
+
+## Итог
+
+| Замечание | Статус | Коммит |
+|---|---|---|
+| R1 — подстрочные совпадения | исправлено | `fix(review): match classification keywords by word boundary` |
+| R2 — синонимы категорий | исправлено | `fix(review): accept common category aliases from LLM` |
+| R3 — низкая уверенность LLM | исправлено | `fix(review): prefer high-confidence heuristic over weak LLM answer` |
+
+Повторная проверка: `pytest` — 43 passed, `ruff check` — без ошибок.
 
 ## Проверено
 
