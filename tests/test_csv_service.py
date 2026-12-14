@@ -165,6 +165,21 @@ def test_import_handles_bom(tmp_path: Path, service: ExpenseService) -> None:
     assert import_expenses(path, service).imported == 1
 
 
+def test_import_accepts_decimal_comma_and_spaces(
+    tmp_path: Path, service: ExpenseService
+) -> None:
+    path = tmp_path / "comma.csv"
+    path.write_text(
+        'date,amount,category\n2024-01-01,"1 234,56",Прочее\n',
+        encoding="utf-8",
+    )
+
+    result = import_expenses(path, service)
+
+    assert result.imported == 1
+    assert service.list()[0].amount == Decimal("1234.56")
+
+
 @pytest.mark.parametrize(
     "content",
     [

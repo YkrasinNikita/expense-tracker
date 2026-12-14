@@ -78,8 +78,9 @@ def _header_mapping(fieldnames: Sequence[str | None] | None) -> dict[str, str]:
 
 
 def _parse_amount(raw: str) -> Decimal:
+    cleaned = raw.replace("\u00a0", "").replace(" ", "").replace(",", ".")
     try:
-        return Decimal(raw)
+        return Decimal(cleaned)
     except InvalidOperation as exc:
         raise ValidationError(f"Некорректная сумма: {raw!r}") from exc
 
