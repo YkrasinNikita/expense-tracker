@@ -104,6 +104,18 @@ def test_more_than_five_llm_insights_falls_back(
     assert insights[0].startswith("Всего потрачено")
 
 
+def test_too_long_llm_insight_falls_back(
+    make_fake_llm, sample_expenses: list[Expense]
+) -> None:
+    llm = make_fake_llm(insights_response("x" * 301))
+    tool = GenerateInsightsTool(ExpenseAgent(llm))
+
+    insights = tool(sample_expenses)
+
+    assert len(insights) == 4
+    assert insights[0].startswith("Всего потрачено")
+
+
 @pytest.mark.parametrize(
     "response",
     [

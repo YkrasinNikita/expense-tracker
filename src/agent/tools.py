@@ -126,6 +126,7 @@ _CATEGORY_ALIASES = {
 }
 _CATEGORY_PUNCTUATION = " \t\n.,;:!?\"'«»()[]"
 _WORD_CHARS = "0-9a-zа-я"
+MAX_INSIGHT_LENGTH = 300
 
 
 def _contains_keyword(text: str, keyword: str) -> bool:
@@ -466,6 +467,8 @@ class GenerateInsightsTool:
             if not isinstance(value, str) or not value.strip():
                 return None
             text = value.strip()
+            if len(text) > MAX_INSIGHT_LENGTH:
+                return None
             if text not in insights:
                 insights.append(text)
         if not 1 <= len(insights) <= 5:
