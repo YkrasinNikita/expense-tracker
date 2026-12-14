@@ -48,6 +48,12 @@ class ExpenseAgent:
 
         return DetectAnomaliesTool()(expenses)
 
+    def generate_insights(self, expenses: Sequence[Expense]) -> list[str]:
+        """Generate insights using the GenerateInsights tool."""
+        from src.agent.tools import GenerateInsightsTool
+
+        return GenerateInsightsTool(self)(expenses)
+
 
 def create_agent(
     llm: LLMClient | None = None,

@@ -1,11 +1,18 @@
+import json
 from datetime import date
 from decimal import Decimal
 
 import pytest
 
+from src.agent.agent import ExpenseAgent
 from src.cli import main
 from src.database import Database
 from src.models import Expense
+
+
+@pytest.fixture(autouse=True)
+def disable_llm(monkeypatch) -> None:
+    monkeypatch.setenv("EXPENSE_LLM_PROVIDER", "none")
 
 
 @pytest.fixture
@@ -42,6 +49,7 @@ def test_analyze_reports_anomaly(db_path: str, capsys) -> None:
     assert code == 0
     assert err == ""
     assert "Аномалии" in out
+    assert "Инсайты" in out
     assert "5000.00" in out
     assert "Транспорт" in out
     assert f"#{anomaly_id}" in out
@@ -93,3 +101,54 @@ def test_analyze_rejects_invalid_period(db_path: str, capsys, period: str) -> No
     assert code == 2
     assert out == ""
     assert "YYYY-MM" in err
+
+
+def test_analyze_json_contains_anomalies_and_insights(db_path: str, capsys) -> None:
+    for day in range(1, 6):
+        seed(db_path, "100", day)
+    anomaly_id = seed(db_path, "5000", 6)
+
+    code, out, err = run(db_path, capsys, "analyze", "--period", "2024-01", "--json")
+
+    assert code == 0
+    assert err == ""
+    payload = json.loads(out)
+    assert payload["period"] == "2024-01"
+    assert payload["count"] == 6
+    assert payload["total"] == "5500.00"
+    assert len(payload["anomalies"]) == 1
+    assert payload["anomalies"][0]["expense_id"] == anomaly_id
+    assert payload["anomalies"][0]["amount"] == "5000.00"
+    assert len(payload["insights"]) == 4
+    assert "5 500.00" in payload["insights"][0]
+
+
+def test_analyze_json_for_empty_month(db_path: str, capsys) -> None:
+    code, out, err = run(db_path, capsys, "analyze", "--period", "2024-03", "--json")
+
+    assert code == 0
+    assert err == ""
+    payload = json.loads(out)
+    assert payload == {
+        "period": "2024-03",
+        "count": 0,
+        "total": "0.00",
+        "anomalies": [],
+        "insights": [],
+    }
+
+
+def test_analyze_uses_llm_insights(db_path: str, capsys, monkeypatch, make_fake_llm) -> None:
+    seed(db_path, "100", 1)
+    seed(db_path, "200", 2)
+    llm = make_fake_llm(
+        '{"result": ["LLM: расходы под контролем"], "confidence": 0.9, '
+        '"explanation": "ok"}'
+    )
+    monkeypatch.setattr("src.cli.create_agent", lambda: ExpenseAgent(llm))
+
+    code, out, _ = run(db_path, capsys, "analyze", "--period", "2024-01", "--json")
+
+    assert code == 0
+    payload = json.loads(out)
+    assert payload["insights"] == ["LLM: расходы под контролем"]
