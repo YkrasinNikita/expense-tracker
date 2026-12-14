@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from src.database import Database
-from src.exceptions import NotFoundError
+from src.exceptions import NotFoundError, ValidationError
 from src.models import Expense
 
 
@@ -114,5 +114,10 @@ def test_database_creates_parent_directory(tmp_path: Path) -> None:
     database.close()
 
     assert path.exists()
+
+
+def test_invalid_date_range_is_rejected(db: Database) -> None:
+    with pytest.raises(ValidationError, match="начала"):
+        db.list_expenses(start_date=date(2024, 2, 1), end_date=date(2024, 1, 1))
 
 

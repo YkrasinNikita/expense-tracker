@@ -82,12 +82,16 @@ class Database:
         """
         clauses: list[str] = []
         params: list[str] = []
-        if start_date is not None:
+        start = parse_date(start_date) if start_date is not None else None
+        end = parse_date(end_date) if end_date is not None else None
+        if start is not None and end is not None and start > end:
+            raise ValidationError("Дата начала не может быть позже даты окончания")
+        if start is not None:
             clauses.append("date >= ?")
-            params.append(parse_date(start_date).isoformat())
-        if end_date is not None:
+            params.append(start.isoformat())
+        if end is not None:
             clauses.append("date <= ?")
-            params.append(parse_date(end_date).isoformat())
+            params.append(end.isoformat())
         if category is not None:
             clauses.append("category = ?")
             params.append(category)
