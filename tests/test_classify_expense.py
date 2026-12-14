@@ -79,7 +79,9 @@ def test_normalize_category() -> None:
     assert normalize_category(" транспорт ") == "Транспорт"
     assert normalize_category("Транспорт.") == "Транспорт"
     assert normalize_category("ЗДОРОВЬЕ") == "Здоровье"
-    assert normalize_category("Еда") is None
+    assert normalize_category("Еда") == "Продукты питания"
+    assert normalize_category("Медицина") == "Здоровье"
+    assert normalize_category("Космос") is None
 
 
 def test_llm_classification(make_fake_llm) -> None:
@@ -98,13 +100,23 @@ def test_llm_classification(make_fake_llm) -> None:
 
 
 def test_invalid_llm_category_falls_back(make_fake_llm) -> None:
-    llm = make_fake_llm(classification_response("Еда", 0.9))
+    llm = make_fake_llm(classification_response("Космос", 0.9))
     tool = ClassifyExpenseTool(ExpenseAgent(llm))
 
     result = tool.classify("Пятёрочка")
 
     assert result.category == "Продукты питания"
     assert result.source == "heuristic"
+
+
+def test_llm_category_alias_is_accepted(make_fake_llm) -> None:
+    llm = make_fake_llm(classification_response("Еда", 0.9))
+    tool = ClassifyExpenseTool(ExpenseAgent(llm))
+
+    result = tool.classify("Пятёрочка")
+
+    assert result.category == "Продукты питания"
+    assert result.source == "llm"
 
 
 class FailingLLM:

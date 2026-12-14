@@ -97,6 +97,22 @@ _KEYWORDS: dict[str, tuple[str, ...]] = {
 }
 
 _CATEGORY_BY_CASEFOLD = {category.casefold(): category for category in CATEGORIES}
+_CATEGORY_ALIASES = {
+    "еда": "Продукты питания",
+    "продукты": "Продукты питания",
+    "food": "Продукты питания",
+    "медицина": "Здоровье",
+    "health": "Здоровье",
+    "коммуналка": "Коммунальные услуги",
+    "жилье": "Коммунальные услуги",
+    "utilities": "Коммунальные услуги",
+    "развлечение": "Развлечения",
+    "entertainment": "Развлечения",
+    "транспортные расходы": "Транспорт",
+    "transport": "Транспорт",
+    "education": "Образование",
+    "other": "Прочее",
+}
 _CATEGORY_PUNCTUATION = " \t\n.,;:!?\"'«»()[]"
 _WORD_CHARS = "0-9a-zа-я"
 
@@ -119,7 +135,7 @@ class Classification:
 def normalize_category(value: str) -> str | None:
     """Map a model-provided category to its canonical spelling."""
     cleaned = value.strip(_CATEGORY_PUNCTUATION).casefold()
-    return _CATEGORY_BY_CASEFOLD.get(cleaned)
+    return _CATEGORY_BY_CASEFOLD.get(cleaned) or _CATEGORY_ALIASES.get(cleaned)
 
 
 class HeuristicClassifier:
