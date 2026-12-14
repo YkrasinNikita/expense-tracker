@@ -94,6 +94,19 @@ def test_anomaly_is_not_duplicated_when_both_rules_match() -> None:
     assert [item.expense_id for item in anomalies] == [5]
 
 
+def test_anomalies_are_sorted_by_amount_descending() -> None:
+    expenses = [expense("100", category="Транспорт", day=index) for index in range(1, 6)]
+    expenses.append(expense("3000", category="Транспорт", day=6, expense_id=6))
+    expenses.extend(
+        expense("100", category="Здоровье", day=index) for index in range(1, 6)
+    )
+    expenses.append(expense("9000", category="Здоровье", day=7, expense_id=12))
+
+    anomalies = DetectAnomaliesTool()(expenses)
+
+    assert [item.amount for item in anomalies] == [Decimal("9000.00"), Decimal("3000.00")]
+
+
 def test_anomaly_to_dict() -> None:
     anomaly = Anomaly(
         expense_id=7,

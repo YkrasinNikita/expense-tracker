@@ -339,4 +339,5 @@ class DetectAnomaliesTool:
                         )
                     )
 
+        anomalies.sort(key=lambda item: (-item.amount, item.date, item.expense_id or 0))
         return anomalies
