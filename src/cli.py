@@ -15,6 +15,7 @@ from src.agent.agent import create_agent
 from src.database import Database
 from src.exceptions import ExpenseTrackerError, NotFoundError, ValidationError
 from src.models import CATEGORIES, Expense, parse_date
+from src.services.csv_service import export_expenses, import_expenses
 from src.services.expense_service import ExpenseService
 from src.services.periods import month_bounds
 
@@ -82,6 +83,26 @@ def build_parser() -> argparse.ArgumentParser:
     analyze.add_argument("--period", required=True, help="период в формате YYYY-MM")
     analyze.add_argument("--json", action="store_true", help="вывод в JSON")
     analyze.set_defaults(handler=_cmd_analyze)
+
+    export = subparsers.add_parser(
+        "export",
+        aliases=["export-csv"],
+        help="экспортировать расходы в CSV",
+    )
+    export.add_argument("--output", required=True, help="путь к CSV-файлу")
+    export.add_argument("--from", dest="start_date", help="начало периода")
+    export.add_argument("--to", dest="end_date", help="конец периода")
+    export.add_argument("--category", choices=CATEGORIES, help="фильтр по категории")
+    export.add_argument("--force", action="store_true", help="перезаписать существующий файл")
+    export.set_defaults(handler=_cmd_export)
+
+    import_cmd = subparsers.add_parser(
+        "import",
+        aliases=["import-csv"],
+        help="импортировать расходы из CSV",
+    )
+    import_cmd.add_argument("--input", required=True, help="путь к CSV-файлу")
+    import_cmd.set_defaults(handler=_cmd_import)
 
     return parser
 
@@ -208,6 +229,30 @@ def _cmd_analyze(args: argparse.Namespace, service: ExpenseService) -> int:
             f"{anomaly.category:<20}  {expense_id}  {anomaly.reason} [{anomaly.severity}]"
         )
     return 0
+
+
+def _cmd_export(args: argparse.Namespace, service: ExpenseService) -> int:
+    target = Path(args.output)
+    if target.exists() and not args.force:
+        raise ValidationError(
+            f"Файл {args.output} уже существует. Используйте --force для перезаписи"
+        )
+    expenses = service.list(
+        start_date=args.start_date,
+        end_date=args.end_date,
+        category=args.category,
+    )
+    count = export_expenses(expenses, target)
+    print(f"Экспортировано {count} расходов в {args.output}.")
+    return 0
+
+
+def _cmd_import(args: argparse.Namespace, service: ExpenseService) -> int:
+    result = import_expenses(args.input, service)
+    for issue in result.issues:
+        print(f"Строка {issue.row}: {issue.message}", file=sys.stderr)
+    print(f"Импортировано {result.imported}, ошибок {result.failed}.")
+    return 1 if result.failed else 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
