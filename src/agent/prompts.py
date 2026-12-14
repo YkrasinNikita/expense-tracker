@@ -2,9 +2,20 @@
 
 from __future__ import annotations
 
+import json
+
 from src.models import CATEGORIES
 
 _CATEGORY_LIST = "\n".join(f"- {category}" for category in CATEGORIES)
+
+
+def _safe_text(value: str) -> str:
+    """Quote user-controlled text and neutralise XML-like delimiters."""
+    return (
+        json.dumps(value, ensure_ascii=False)
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+    )
 
 CLASSIFY_SYSTEM_PROMPT = f"""Ты — финансовый аналитик, который классифицирует расходы.
 Определи ровно одну категорию из списка:
@@ -38,7 +49,7 @@ def classify_user_prompt(description: str) -> str:
     """Build a classification request for one expense description."""
     return (
         "Определи категорию расхода по описанию.\n"
-        f"<description>{description}</description>\n"
+        f"<description>{_safe_text(description)}</description>\n"
         "Верни только JSON в формате из системного сообщения."
     )
 
