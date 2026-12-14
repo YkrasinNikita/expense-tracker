@@ -15,3 +15,7 @@ class NotFoundError(ExpenseTrackerError, LookupError):
 
 class AgentError(ExpenseTrackerError):
     """Raised when the AI agent cannot produce a valid response."""
+
+
+class CSVError(ExpenseTrackerError):
+    """Raised when a CSV file cannot be read or has an invalid structure."""

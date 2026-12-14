@@ -34,7 +34,12 @@ def make_expense(
 
 def test_export_writes_header_and_rows(tmp_path: Path, service: ExpenseService) -> None:
     service.add(amount="100.00", category="Продукты питания", on_date=date(2024, 1, 1))
-    service.add(amount="250.50", category="Транспорт", on_date=date(2024, 1, 2), description="Такси")
+    service.add(
+        amount="250.50",
+        category="Транспорт",
+        on_date=date(2024, 1, 2),
+        description="Такси",
+    )
     path = tmp_path / "out.csv"
 
     count = export_expenses(service.list(), path)
