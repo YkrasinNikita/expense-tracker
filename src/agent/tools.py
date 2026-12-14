@@ -267,12 +267,26 @@ class DetectAnomaliesTool:
             amounts = [float(item.amount) for item in items]
             mean = statistics.fmean(amounts)
             deviation = statistics.pstdev(amounts)
-            if deviation == 0:
-                continue
+            median = statistics.median(amounts)
             threshold = mean + 2 * deviation
             high_threshold = mean + 3 * deviation
             for item, amount in zip(items, amounts, strict=True):
-                if amount > threshold:
+                ratio = amount / median if median > 0 else 0.0
+                if ratio > 3:
+                    anomalies.append(
+                        Anomaly(
+                            expense_id=item.id,
+                            date=item.date,
+                            amount=item.amount,
+                            category=item.category,
+                            reason=(
+                                f"Сумма {item.amount:.2f} в {ratio:.1f} раз выше "
+                                f"медианы категории «{item.category}» ({median:.2f})"
+                            ),
+                            severity="high" if ratio >= 5 else "medium",
+                        )
+                    )
+                elif deviation > 0 and amount > threshold:
                     anomalies.append(
                         Anomaly(
                             expense_id=item.id,

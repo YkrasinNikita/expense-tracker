@@ -42,8 +42,8 @@ def test_category_outlier_is_detected() -> None:
     assert anomaly.expense_id == 42
     assert anomaly.amount == Decimal("2000.00")
     assert anomaly.category == "Транспорт"
-    assert anomaly.severity == "medium"
-    assert "среднего" in anomaly.reason
+    assert anomaly.severity == "high"
+    assert "медианы" in anomaly.reason
 
 
 def test_overall_iqr_outlier_is_detected() -> None:
@@ -59,6 +59,25 @@ def test_overall_iqr_outlier_is_detected() -> None:
     assert [item.expense_id for item in anomalies] == [4]
     assert anomalies[0].severity == "medium"
     assert "IQR" in anomalies[0].reason
+
+
+def test_small_category_outlier_is_detected_by_median() -> None:
+    expenses = [
+        expense("100", category="Транспорт", day=1, expense_id=1),
+        expense("100", category="Транспорт", day=2, expense_id=2),
+        expense("100", category="Транспорт", day=3, expense_id=3),
+        expense("5000", category="Транспорт", day=4, expense_id=4),
+    ]
+    expenses.extend(
+        expense("100", category="Продукты питания", day=5, expense_id=index)
+        for index in range(10, 20)
+    )
+
+    anomalies = DetectAnomaliesTool()(expenses)
+
+    assert [item.expense_id for item in anomalies] == [4]
+    assert anomalies[0].severity == "high"
+    assert "медианы" in anomalies[0].reason
 
 
 def test_anomaly_to_dict() -> None:
