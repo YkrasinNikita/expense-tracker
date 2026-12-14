@@ -58,6 +58,9 @@ def _parse_amount(value: Decimal | int | float | str) -> Decimal:
         except (InvalidOperation, ValueError) as exc:
             raise ValidationError(f"Некорректная сумма: {value!r}") from exc
 
+    if not amount.is_finite():
+        raise ValidationError("Сумма должна быть конечным числом")
+
     exponent = amount.as_tuple().exponent
     if isinstance(exponent, int) and exponent < -2:
         raise ValidationError("Сумма не может иметь больше двух знаков после запятой")

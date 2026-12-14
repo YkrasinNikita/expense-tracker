@@ -27,6 +27,12 @@ def test_invalid_amount_is_rejected(amount: object) -> None:
         Expense(amount=amount, category="Прочее", date=date(2024, 1, 1))
 
 
+@pytest.mark.parametrize("amount", ["NaN", "Infinity", "-Infinity", Decimal("NaN")])
+def test_non_finite_amount_is_rejected(amount: object) -> None:
+    with pytest.raises(ValidationError, match="конечным"):
+        Expense(amount=amount, category="Прочее", date=date(2024, 1, 1))
+
+
 def test_unknown_category_is_rejected() -> None:
     with pytest.raises(ValidationError, match="Категория"):
         Expense(amount=1, category="Еда", date=date(2024, 1, 1))
