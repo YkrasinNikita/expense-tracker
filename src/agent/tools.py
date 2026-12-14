@@ -246,6 +246,12 @@ class Anomaly:
         }
 
 
+def _expense_key(expense: Expense) -> tuple[str, object]:
+    if expense.id is not None:
+        return ("id", expense.id)
+    return ("object", id(expense))
+
+
 class DetectAnomaliesTool:
     """Detect statistically unusual expenses without an LLM."""
 
@@ -257,6 +263,7 @@ class DetectAnomaliesTool:
             return []
 
         anomalies: list[Anomaly] = []
+        seen: set[tuple[str, object]] = set()
         grouped: dict[str, list[Expense]] = defaultdict(list)
         for expense in expenses:
             grouped[expense.category].append(expense)
@@ -271,8 +278,12 @@ class DetectAnomaliesTool:
             threshold = mean + 2 * deviation
             high_threshold = mean + 3 * deviation
             for item, amount in zip(items, amounts, strict=True):
+                key = _expense_key(item)
+                if key in seen:
+                    continue
                 ratio = amount / median if median > 0 else 0.0
                 if ratio > 3:
+                    seen.add(key)
                     anomalies.append(
                         Anomaly(
                             expense_id=item.id,
@@ -287,6 +298,7 @@ class DetectAnomaliesTool:
                         )
                     )
                 elif deviation > 0 and amount > threshold:
+                    seen.add(key)
                     anomalies.append(
                         Anomaly(
                             expense_id=item.id,
@@ -309,19 +321,22 @@ class DetectAnomaliesTool:
                 threshold = q3 + 1.5 * iqr
                 high_threshold = q3 + 3 * iqr
                 for item, amount in zip(expenses, all_amounts, strict=True):
-                    if amount > threshold:
-                        anomalies.append(
-                            Anomaly(
-                                expense_id=item.id,
-                                date=item.date,
-                                amount=item.amount,
-                                category=item.category,
-                                reason=(
-                                    f"Сумма {item.amount:.2f} выше верхней границы "
-                                    f"{threshold:.2f} (Q3 + 1.5 × IQR)"
-                                ),
-                                severity="high" if amount > high_threshold else "medium",
-                            )
+                    key = _expense_key(item)
+                    if key in seen or amount <= threshold:
+                        continue
+                    seen.add(key)
+                    anomalies.append(
+                        Anomaly(
+                            expense_id=item.id,
+                            date=item.date,
+                            amount=item.amount,
+                            category=item.category,
+                            reason=(
+                                f"Сумма {item.amount:.2f} выше верхней границы "
+                                f"{threshold:.2f} (Q3 + 1.5 × IQR)"
+                            ),
+                            severity="high" if amount > high_threshold else "medium",
                         )
+                    )
 
         return anomalies

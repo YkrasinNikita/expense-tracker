@@ -80,6 +80,20 @@ def test_small_category_outlier_is_detected_by_median() -> None:
     assert "медианы" in anomalies[0].reason
 
 
+def test_anomaly_is_not_duplicated_when_both_rules_match() -> None:
+    expenses = [
+        expense("10", category="Транспорт", day=1, expense_id=1),
+        expense("100", category="Транспорт", day=2, expense_id=2),
+        expense("100", category="Транспорт", day=3, expense_id=3),
+        expense("110", category="Транспорт", day=4, expense_id=4),
+        expense("5000", category="Транспорт", day=5, expense_id=5),
+    ]
+
+    anomalies = DetectAnomaliesTool()(expenses)
+
+    assert [item.expense_id for item in anomalies] == [5]
+
+
 def test_anomaly_to_dict() -> None:
     anomaly = Anomaly(
         expense_id=7,
