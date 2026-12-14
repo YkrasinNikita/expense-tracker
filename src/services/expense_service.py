@@ -7,7 +7,7 @@ from datetime import date
 from decimal import Decimal
 
 from src.database import Database
-from src.exceptions import NotFoundError
+from src.exceptions import NotFoundError, ValidationError
 from src.models import Expense
 
 
@@ -72,6 +72,8 @@ class ExpenseService:
             changes["date"] = on_date
         if description is not None:
             changes["description"] = description
+        if not changes:
+            raise ValidationError("Нужно указать хотя бы одно поле для изменения")
         updated = replace(current, **changes)
         return self._database.update_expense(updated)
 

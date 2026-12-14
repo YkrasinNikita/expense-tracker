@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 
 from src.database import Database
-from src.exceptions import NotFoundError
+from src.exceptions import NotFoundError, ValidationError
 from src.services.expense_service import ExpenseService
 
 
@@ -71,6 +71,13 @@ def test_edit_only_requested_fields(service: ExpenseService) -> None:
 def test_edit_missing_raises(service: ExpenseService) -> None:
     with pytest.raises(NotFoundError):
         service.edit(999, amount=10)
+
+
+def test_edit_without_changes_raises(service: ExpenseService) -> None:
+    saved = service.add(amount=10, category="Прочее", on_date=date(2024, 1, 1))
+
+    with pytest.raises(ValidationError, match="одно поле"):
+        service.edit(saved.id)
 
 
 def test_delete(service: ExpenseService) -> None:

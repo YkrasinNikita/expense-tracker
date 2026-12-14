@@ -208,6 +208,16 @@ def test_edit_missing_expense(db_path: str, capsys) -> None:
     assert "не найден" in err
 
 
+def test_edit_without_fields_is_rejected(db_path: str, capsys) -> None:
+    expense_id = seed(db_path)
+
+    code, out, err = run(db_path, capsys, "edit", str(expense_id))
+
+    assert code == 2
+    assert out == ""
+    assert "одно поле" in err
+
+
 def test_delete_expense(db_path: str, capsys) -> None:
     expense_id = seed(db_path)
 
