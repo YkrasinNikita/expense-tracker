@@ -11,7 +11,7 @@ from datetime import date
 from pathlib import Path
 
 from src.database import Database
-from src.exceptions import ExpenseTrackerError
+from src.exceptions import ExpenseTrackerError, NotFoundError
 from src.models import CATEGORIES, Expense, parse_date
 from src.services.expense_service import ExpenseService
 
@@ -130,7 +130,8 @@ def _cmd_edit(args: argparse.Namespace, service: ExpenseService) -> int:
 
 
 def _cmd_delete(args: argparse.Namespace, service: ExpenseService) -> int:
-    service.delete(args.id)
+    if not service.delete(args.id):
+        raise NotFoundError(f"Расход с id={args.id} не найден")
     print(f"Расход #{args.id} удалён.")
     return 0
 

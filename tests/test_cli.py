@@ -230,6 +230,14 @@ def test_delete_expense(db_path: str, capsys) -> None:
         assert db.get_expense(expense_id) is None
 
 
+def test_delete_missing_expense(db_path: str, capsys) -> None:
+    code, out, err = run(db_path, capsys, "delete", "999")
+
+    assert code == 2
+    assert out == ""
+    assert "не найден" in err
+
+
 def test_db_env_variable_is_used(tmp_path, capsys, monkeypatch) -> None:
     path = tmp_path / "from-env.db"
     monkeypatch.setenv("EXPENSE_TRACKER_DB", str(path))
