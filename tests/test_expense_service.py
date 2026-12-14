@@ -27,6 +27,12 @@ def test_add_and_get(service: ExpenseService) -> None:
     assert service.get(saved.id) == saved
 
 
+def test_add_uses_today_by_default(service: ExpenseService) -> None:
+    saved = service.add(amount="1.00", category="Прочее")
+
+    assert saved.date == date.today()
+
+
 def test_get_missing_raises(service: ExpenseService) -> None:
     with pytest.raises(NotFoundError):
         service.get(999)
