@@ -34,11 +34,18 @@ def _extract_json_object(raw: str) -> str:
     if match is not None:
         text = match.group(1).strip()
 
-    start = text.find("{")
-    end = text.rfind("}")
-    if start == -1 or end <= start:
-        raise AgentError("LLM вернула ответ без JSON-объекта")
-    return text[start : end + 1]
+    decoder = json.JSONDecoder()
+    for index, character in enumerate(text):
+        if character != "{":
+            continue
+        try:
+            payload, end = decoder.raw_decode(text[index:])
+        except json.JSONDecodeError:
+            continue
+        if isinstance(payload, dict):
+            return text[index : index + end]
+
+    raise AgentError("LLM вернула ответ без JSON-объекта")
 
 
 def parse_agent_response(raw: str) -> AgentResponse:

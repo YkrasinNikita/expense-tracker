@@ -37,6 +37,17 @@ def test_parse_json_with_surrounding_text() -> None:
     assert parse_agent_response(raw).result == "Прочее"
 
 
+def test_parse_json_after_braces_in_prose() -> None:
+    raw = (
+        "Используй формат {amount} и верни объект: "
+        '{"result": "Транспорт", "confidence": 0.8, "explanation": "Такси"}'
+    )
+
+    response = parse_agent_response(raw)
+
+    assert response.result == "Транспорт"
+
+
 @pytest.mark.parametrize(
     "raw",
     [
