@@ -1,7 +1,17 @@
 # Ревью: feature/detect-anomalies
 
 Спека: `specs/detect-anomalies.md`
-Статус: **changes requested**
+Статус: **approved after fixes**
+
+## Итог
+
+| Замечание | Статус | Коммит |
+|---|---|---|
+| R1 — нет медианного правила | исправлено | `fix(review): detect small-sample outliers by median ratio` |
+| R2 — дубли аномалий | исправлено | `fix(review): deduplicate anomalies from overlapping rules` |
+| R3 — неопределённый порядок | исправлено | `fix(review): sort anomalies deterministically` |
+
+Повторная проверка: `pytest` — 45 passed, `ruff check` — без ошибок.
 
 ## Проверено
 
