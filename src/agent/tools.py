@@ -189,8 +189,9 @@ class ClassifyExpenseTool:
 
     def classify(self, description: str) -> Classification:
         """Return the category for ``description``."""
+        fallback = self._heuristic.classify(description)
         if self._agent is None or self._agent.llm is None or not description.strip():
-            return self._heuristic.classify(description)
+            return fallback
 
         try:
             response = self._agent.request(
@@ -198,11 +199,13 @@ class ClassifyExpenseTool:
                 classify_user_prompt(description),
             )
         except AgentError:
-            return self._heuristic.classify(description)
+            return fallback
 
         category = normalize_category(str(response.result))
         if category is None:
-            return self._heuristic.classify(description)
+            return fallback
+        if response.confidence < 0.5 and fallback.confidence > response.confidence:
+            return fallback
 
         return Classification(
             category=category,

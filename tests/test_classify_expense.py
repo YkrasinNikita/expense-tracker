@@ -140,6 +140,16 @@ def test_invalid_json_falls_back(make_fake_llm) -> None:
     assert tool.classify("Аптека").category == "Здоровье"
 
 
+def test_low_confidence_llm_prefers_heuristic(make_fake_llm) -> None:
+    llm = make_fake_llm(classification_response("Прочее", 0.2))
+    tool = ClassifyExpenseTool(ExpenseAgent(llm))
+
+    result = tool.classify("Такси")
+
+    assert result.category == "Транспорт"
+    assert result.source == "heuristic"
+
+
 def test_empty_description_does_not_call_llm(make_fake_llm) -> None:
     llm = make_fake_llm(classification_response("Транспорт"))
     tool = ClassifyExpenseTool(ExpenseAgent(llm))
