@@ -74,6 +74,8 @@ python cli.py report --period 2024-01 --json
 Путь к базе по умолчанию — `~/.expense-tracker/expenses.db`. Его можно изменить
 флагом `--db` или переменной `EXPENSE_TRACKER_DB`.
 
+Подробное руководство с примерами всех команд — в [USAGE.md](USAGE.md).
+
 ## Разработка
 
 ```bash
